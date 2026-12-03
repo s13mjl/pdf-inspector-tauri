@@ -1,0 +1,28 @@
+# Rust / Tauri build output
+/tauri-app/src-tauri/target/
+/tauri-app/src-tauri/gen/
+/target/
+/debug/
+*.pdb
+
+# WASM build output (prebuilt assets are intentionally committed under tauri-app/frontend/assets)
+/wasm/pkg/
+/wasm/target/
+
+# Node / frontend
+node_modules/
+dist/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local samples and test output
+samples/
+test_output/
+*.pdf

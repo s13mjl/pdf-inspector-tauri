@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "pdf-inspector",
+  "version": "1.17.0",
+  "identifier": "dev.firecrawl.pdf-inspector",
+  "build": {
+    "frontendDist": "../frontend"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "pdf-inspector — PDF 转 Markdown",
+        "width": 1200,
+        "height": 860,
+        "minWidth": 780,
+        "minHeight": 600
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico"]
+  }
+}

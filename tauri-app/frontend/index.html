@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdf-inspector — 快速开源的 PDF 转 Markdown 工具</title>
+<meta name="description" content="快速的开源 PDF 解析器，输出结构化 Markdown，支持 npm、PyPI、crates.io 和命令行使用。">
+<meta name="theme-color" content="#f9f9f9">
+<meta property="og:title" content="pdf-inspector">
+<meta property="og:description" content="面向 Node.js、Python、Rust 和命令行的快速 PDF 识别与结构化 Markdown 提取工具。">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/firecrawl-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --heat: #fa5d19;
+    --heat-dark: #db4808;
+    --heat-4: rgba(250, 93, 25, 0.04);
+    --heat-8: rgba(250, 93, 25, 0.08);
+    --heat-16: rgba(250, 93, 25, 0.16);
+    --ink: #262626;
+    --ink-88: rgba(38, 38, 38, 0.88);
+    --ink-64: rgba(38, 38, 38, 0.64);
+    --ink-48: rgba(38, 38, 38, 0.48);
+    --ink-32: rgba(38, 38, 38, 0.32);
+    --ink-16: rgba(38, 38, 38, 0.16);
+    --ink-6: rgba(38, 38, 38, 0.06);
+    --base: #f9f9f9;
+    --lighter: #fbfbfb;
+    --surface: #ffffff;
+    --border: #ededed;
+    --border-muted: #e8e8e8;
+    --code: #1c1c1c;
+    --sans: "Geist", "Helvetica Neue", Arial, "Microsoft YaHei", "PingFang SC", sans-serif;
+    --mono: "Geist Mono", "SFMono-Regular", Consolas, "Microsoft YaHei", monospace;
+    --width: 1112px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 82px; }
+  body {
+    margin: 0;
+    background: var(--base);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background-image: linear-gradient(to right, rgba(38,38,38,.018) 1px, transparent 1px);
+    background-size: 64px 100%;
+    -webkit-mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+    mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+  }
+  ::selection { background: var(--heat-16); color: var(--heat-dark); }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; }
+  button, input { font: inherit; }
+
+  .shell {
+    width: min(calc(100% - 32px), var(--width));
+    margin: 0 auto;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .pad { padding-left: clamp(22px, 4vw, 48px); padding-right: clamp(22px, 4vw, 48px); }
+  .full-rule { border-top: 1px solid var(--border); }
+
+  .site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: 68px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(249, 249, 249, 0.9);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .nav-inner {
+    width: min(calc(100% - 32px), var(--width));
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .project-brand { display: flex; align-items: center; gap: 11px; font-weight: 500; letter-spacing: -0.02em; }
+  .project-brand img { width: 15px; height: 22px; }
+  .project-brand span { font-family: var(--mono); font-size: 14px; }
+  .project-brand small { color: var(--ink-32); font: 400 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+  .nav-links { margin-left: auto; display: flex; align-items: center; gap: 23px; color: var(--ink-64); font-size: 14px; }
+  .nav-links a { transition: color .15s ease; }
+  .nav-links a:hover, .nav-links a:focus-visible { color: var(--heat); }
+  .github-link {
+    height: 36px;
+    padding: 0 15px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--ink);
+    border-radius: 8px;
+    color: var(--surface) !important;
+    background: var(--ink);
+    font-weight: 500;
+  }
+  .github-link:hover, .github-link:focus-visible { background: var(--heat); border-color: var(--heat); }
+
+  .hero { position: relative; overflow: hidden; }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 56px 56px;
+    opacity: .36;
+    -webkit-mask-image: radial-gradient(circle at 72% 38%, black, transparent 56%);
+    mask-image: radial-gradient(circle at 72% 38%, black, transparent 56%);
+  }
+  .hero-main {
+    min-height: 588px;
+    padding-top: clamp(76px, 10vw, 122px);
+    padding-bottom: 72px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(310px, .75fr);
+    align-items: center;
+    gap: 64px;
+    position: relative;
+  }
+  .hero-labels {
+    margin-bottom: 25px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .oss-label,
+  .rust-label {
+    width: max-content;
+    padding: 6px 9px 6px 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border-muted);
+    border-radius: 7px;
+    background: rgba(255,255,255,.78);
+    color: var(--ink-64);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  .oss-label i { width: 6px; height: 16px; background: var(--heat); display: block; }
+  .rust-label {
+    padding-left: 8px;
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .rust-label i {
+    color: var(--heat);
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: -.03em;
+  }
+  h1 {
+    max-width: 780px;
+    margin: 0;
+    font-size: clamp(48px, 7.3vw, 82px);
+    font-weight: 500;
+    line-height: .99;
+    letter-spacing: -.055em;
+  }
+  h1 em { color: var(--heat); font-style: normal; }
+  .hero-copy {
+    max-width: 650px;
+    margin: 27px 0 0;
+    color: var(--ink-64);
+    font-size: clamp(18px, 2vw, 21px);
+    line-height: 1.48;
+    letter-spacing: -.015em;
+  }
+  .hero-actions { margin-top: 31px; display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+  .button {
+    height: 44px;
+    padding: 0 17px;
+    border: 1px solid var(--border-muted);
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    background: var(--surface);
+    font-size: 14px;
+    font-weight: 500;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease, color .15s ease;
+  }
+  .button:hover, .button:focus-visible { transform: translateY(-1px); border-color: var(--ink-32); }
+  .button-primary { color: #fff; background: var(--heat); border-color: var(--heat); }
+  .button-primary:hover, .button-primary:focus-visible { background: var(--heat-dark); border-color: var(--heat-dark); }
+  .button code { font: inherit; }
+  .arrow { font-family: var(--mono); color: currentColor; }
+
+  .terminal {
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 12px;
+    background: var(--code);
+    color: #f7f7f7;
+    box-shadow: 0 26px 65px rgba(38,38,38,.14);
+    overflow: hidden;
+    position: relative;
+  }
+  .terminal-head {
+    height: 42px;
+    padding: 0 14px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: rgba(255,255,255,.42);
+    font: 11px/1 var(--mono);
+  }
+  .term-dots { display: flex; gap: 5px; }
+  .term-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.17); }
+  .terminal pre { margin: 0; padding: 24px 18px 28px; overflow-x: hidden; white-space: pre; font: 12px/1.75 var(--mono); }
+  .prompt { color: var(--heat); }
+  .term-muted { color: rgba(255,255,255,.38); }
+  .term-key { color: #ffb28f; }
+  .terminal-result {
+    margin: 0 18px 18px;
+    padding: 12px 13px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px 16px;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 7px;
+    background: rgba(255,255,255,.035);
+    color: rgba(255,255,255,.52);
+    font: 11px/1.3 var(--mono);
+  }
+  .terminal-result strong { color: #fff; font-weight: 500; }
+  .terminal-result strong.hot { color: #ff8b59; }
+
+  .package-row { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); background: var(--surface); }
+  .package {
+    min-width: 0;
+    min-height: 154px;
+    padding: 23px 24px 20px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--surface);
+    transition: background .15s ease, box-shadow .15s ease;
+  }
+  .package:last-child { border-right: 0; }
+  .package:hover, .package:focus-visible { background: var(--heat-4); box-shadow: inset 0 2px var(--heat); }
+  .package-heading { display: flex; align-items: center; gap: 12px; }
+  .registry-icon { width: 42px; height: 38px; flex: 0 0 auto; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 600; }
+  .registry-npm { background: #cb3837; color: #fff; font-size: 11px; letter-spacing: -.08em; }
+  .registry-pypi { border: 1px solid #3775a9; background: #3775a9; color: #ffd343; font-size: 14px; }
+  .registry-crates { background: var(--ink); color: #fff; font-size: 13px; }
+  .registry-name { min-width: 0; }
+  .registry-name strong { display: block; font-size: 16px; line-height: 1.15; font-weight: 500; letter-spacing: -.02em; }
+  .registry-name small { display: block; margin-top: 4px; color: var(--ink-48); font: 10px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+  .package-arrow { margin-left: auto; color: var(--ink-32); font: 14px/1 var(--mono); }
+  .package code { display: block; margin-top: 22px; padding-top: 13px; border-top: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; color: var(--ink-64); font: 12px/1.4 var(--mono); white-space: nowrap; }
+  .package:hover .package-arrow, .package:focus-visible .package-arrow { color: var(--heat); }
+
+  section { scroll-margin-top: 68px; }
+  .section-label {
+    min-height: 88px;
+    padding-top: 28px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--ink-32);
+    font: 11px/1 var(--mono);
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .section-label::before { content: ""; width: 2px; height: 18px; background: var(--heat); }
+  .section-label b { color: var(--heat); font-weight: 500; }
+  .section-body { padding-top: clamp(64px, 8vw, 96px); padding-bottom: clamp(64px, 8vw, 96px); }
+  .section-intro { display: grid; grid-template-columns: .85fr 1.15fr; gap: 64px; margin-bottom: 48px; align-items: start; }
+  .section-intro h2 { margin: 0; font-size: clamp(34px, 5vw, 52px); line-height: 1.05; letter-spacing: -.04em; font-weight: 500; }
+  .section-intro p { max-width: 610px; margin: 4px 0 0; color: var(--ink-64); font-size: 17px; line-height: 1.58; }
+  .text-link { color: var(--heat-dark); text-decoration: underline; text-decoration-color: var(--heat-16); text-underline-offset: 4px; }
+  .text-link:hover, .text-link:focus-visible { text-decoration-color: var(--heat); }
+
+  .demo-shell {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 22px 60px rgba(38,38,38,.07);
+    overflow: hidden;
+  }
+  .demo-toolbar {
+    min-height: 48px;
+    padding: 0 17px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    color: var(--ink-48);
+    font: 11px/1.3 var(--mono);
+  }
+  .demo-engine,
+  .demo-privacy { display: inline-flex; align-items: center; gap: 8px; }
+  .demo-engine strong { color: var(--ink); font-weight: 500; }
+  .demo-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--heat); box-shadow: 0 0 0 4px var(--heat-8); }
+  .demo-lock { color: var(--heat); font-size: 12px; }
+  .demo-grid { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); min-height: 500px; }
+  .demo-input {
+    padding: 28px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    background: var(--lighter);
+  }
+  .drop-zone {
+    min-height: 286px;
+    padding: 30px;
+    border: 1px dashed var(--ink-16);
+    border-radius: 10px;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+  }
+  .drop-zone:hover,
+  .drop-zone:focus-visible,
+  .drop-zone.is-dragging { border-color: var(--heat); background: var(--heat-4); }
+  .drop-zone.is-dragging { transform: scale(.995); }
+  .drop-mark {
+    width: 52px;
+    height: 58px;
+    margin-bottom: 21px;
+    border: 1px solid var(--ink-16);
+    border-radius: 5px 5px 9px 5px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    color: var(--heat-dark);
+    background: var(--heat-4);
+    font: 600 11px/1 var(--mono);
+    letter-spacing: .03em;
+  }
+  .drop-mark::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 14px;
+    height: 14px;
+    border-left: 1px solid var(--ink-16);
+    border-bottom: 1px solid var(--ink-16);
+    background: var(--surface);
+  }
+  .drop-zone strong { font-size: 18px; font-weight: 500; letter-spacing: -.02em; }
+  .drop-zone > span:not(.drop-mark):not(.demo-choose) { margin-top: 7px; color: var(--ink-48); font-size: 13px; }
+  .demo-choose { margin-top: 20px; color: var(--ink); }
+  .demo-file {
+    margin-top: 14px;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 16px;
+    background: var(--surface);
+  }
+  .demo-file strong { overflow: hidden; text-overflow: ellipsis; font: 500 12px/1.35 var(--mono); white-space: nowrap; }
+  .demo-file span { grid-column: 1; color: var(--ink-32); font: 10px/1.3 var(--mono); }
+  .demo-file button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    padding: 0;
+    border: 0;
+    color: var(--ink-48);
+    background: transparent;
+    cursor: pointer;
+    font: 11px/1 var(--mono);
+  }
+  .demo-file button:hover,
+  .demo-file button:focus-visible { color: var(--heat-dark); }
+  .demo-filelist { margin-top: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); max-height: 232px; overflow: auto; }
+  .demo-filelist[hidden] { display: none; }
+  .queue-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .queue-item:last-child { border-bottom: 0; }
+  .queue-item.active { box-shadow: inset 2px 0 0 var(--heat); background: rgba(214, 69, 20, .05); }
+  .queue-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font: 500 12px/1.35 var(--mono); }
+  .queue-item .q-size { grid-column: 1; color: var(--ink-32); font: 10px/1.3 var(--mono); }
+  .queue-item .q-status { font: 10px/1.2 var(--mono); color: var(--ink-48); white-space: nowrap; }
+  .queue-item[data-status="parsing"] .q-status { color: #b45309; }
+  .queue-item[data-status="done"] .q-status { color: #34725a; }
+  .queue-item[data-status="error"] .q-status { color: #a63520; }
+  .queue-item .q-remove { padding: 2px 8px; border: 0; background: transparent; color: var(--ink-48); cursor: pointer; font: 13px/1 var(--mono); }
+  .queue-item .q-remove:hover,
+  .queue-item .q-remove:focus-visible { color: var(--heat-dark); }
+  .demo-file-actions { margin-top: 10px; display: flex; gap: 10px; }
+  .demo-file-actions[hidden] { display: none; }
+  .demo-file-actions button { padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--ink-48); cursor: pointer; font: 11px/1 var(--mono); }
+  .demo-file-actions button:hover:not([disabled]),
+  .demo-file-actions button:focus-visible:not([disabled]) { border-color: var(--heat); color: var(--heat-dark); }
+  .demo-file-actions button[disabled] { opacity: .4; cursor: not-allowed; }
+  .demo-message { margin: 13px 2px 0; min-height: 19px; color: var(--ink-48); font: 11px/1.55 var(--mono); }
+  .demo-message[data-tone="error"] { color: #a63520; }
+  .demo-message[data-tone="success"] { color: #34725a; }
+  .demo-output { min-width: 0; display: flex; flex-direction: column; background: var(--code); color: #f5f5f5; }
+  .demo-output-head {
+    min-height: 52px;
+    padding: 0 18px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: rgba(255,255,255,.42);
+    font: 11px/1 var(--mono);
+  }
+  .demo-copy {
+    height: 29px;
+    padding: 0 10px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 6px;
+    color: rgba(255,255,255,.68);
+    background: rgba(255,255,255,.04);
+    cursor: pointer;
+    font: 10px/1 var(--mono);
+  }
+  .demo-copy:hover,
+  .demo-copy:focus-visible { border-color: var(--heat); color: #fff; }
+  .demo-copy[disabled] { opacity: .35; cursor: not-allowed; }
+  .demo-empty {
+    min-height: 448px;
+    padding: 40px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: rgba(255,255,255,.28);
+    font: 12px/1.7 var(--mono);
+  }
+  .demo-empty span { display: block; color: var(--heat); font-size: 22px; line-height: 1; }
+  .demo-result { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+  .demo-result[hidden],
+  .demo-file[hidden],
+  .demo-empty[hidden] { display: none; }
+  .demo-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .demo-metric { min-width: 0; padding: 14px 17px; border-right: 1px solid rgba(255,255,255,.08); }
+  .demo-metric:last-child { border-right: 0; }
+  .demo-metric span { display: block; margin-bottom: 6px; color: rgba(255,255,255,.32); font: 9px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  .demo-metric strong { display: block; overflow: hidden; text-overflow: ellipsis; color: #fff; font: 500 12px/1.25 var(--mono); white-space: nowrap; }
+  .demo-metric:first-child strong { color: #ff9c70; }
+  .markdown-output {
+    min-height: 0;
+    max-height: 364px;
+    margin: 0;
+    padding: 23px 20px 28px;
+    flex: 1;
+    overflow: auto;
+    color: rgba(255,255,255,.82);
+    font: 12px/1.7 var(--mono);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .capability-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); }
+  .capability {
+    min-height: 245px;
+    padding: 27px 25px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .capability:nth-child(3n) { border-right: 0; }
+  .capability:nth-last-child(-n+3) { border-bottom: 0; }
+  .cap-id { display: flex; justify-content: space-between; color: var(--ink-32); font: 11px/1 var(--mono); }
+  .cap-id span:first-child { color: var(--heat); }
+  .capability h3 { margin: 54px 0 9px; font-size: 19px; font-weight: 500; letter-spacing: -.025em; }
+  .capability p { margin: 0; color: var(--ink-64); font-size: 14px; line-height: 1.55; }
+
+  .architecture {
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .arch-head { padding: 18px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; color: var(--ink-32); font: 11px/1 var(--mono); }
+  .pipeline { padding: 34px; display: grid; grid-template-columns: .74fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; }
+  .pipe-node { min-height: 156px; padding: 20px; border: 1px solid var(--border-muted); border-radius: 9px; background: var(--lighter); }
+  .pipe-node.source { background: var(--ink); color: white; border-color: var(--ink); display: flex; flex-direction: column; justify-content: space-between; }
+  .pipe-node .path-label { color: var(--ink-32); font: 10px/1.3 var(--mono); }
+  .pipe-node.source .path-label { color: rgba(255,255,255,.38); }
+  .pipe-node h3 { margin: 34px 0 6px; font-size: 16px; font-weight: 500; letter-spacing: -.02em; }
+  .pipe-node.source h3 { margin: 0; color: #fff; font: 500 18px/1.2 var(--mono); }
+  .pipe-node p { margin: 0; color: var(--ink-48); font-size: 12px; line-height: 1.45; }
+  .pipe-node.source p { color: rgba(255,255,255,.5); }
+  .pipe-node.split { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; padding: 8px; }
+  .mini-node { padding: 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+  .mini-node strong { display: block; font: 500 12px/1.3 var(--mono); }
+  .mini-node span { display: block; margin-top: 5px; color: var(--ink-32); font-size: 11px; }
+  .pipe-arrow { align-self: center; height: 1px; background: var(--border-muted); position: relative; }
+  .pipe-arrow::after { content: "›"; position: absolute; right: -2px; top: 50%; transform: translateY(-52%); color: var(--heat); font: 18px/1 var(--mono); }
+  .arch-foot { padding: 16px 20px; border-top: 1px solid var(--border); color: var(--ink-48); font-size: 13px; }
+  .arch-foot code { color: var(--ink-88); font: 12px var(--mono); }
+
+  .benchmark-card { border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+  .benchmark-top { padding: 17px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 20px; color: var(--ink-48); font: 11px/1.4 var(--mono); }
+  .benchmark-top strong { color: var(--heat); font-weight: 500; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 16px 18px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: right; }
+  th:last-child, td:last-child { border-right: 0; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: var(--lighter); color: var(--ink-32); font: 500 10px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  tbody td { color: var(--ink-64); font: 13px/1.3 var(--mono); }
+  tbody td:first-child { color: var(--ink-88); font-family: var(--sans); font-weight: 500; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.highlight { background: var(--heat-4); }
+  tbody tr.highlight td { color: var(--heat-dark); font-weight: 500; }
+  tbody tr.highlight td:first-child::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 9px; background: var(--heat); }
+  .benchmark-note { padding: 17px 20px; border-top: 1px solid var(--border); color: var(--ink-48); font-size: 12px; }
+  .best-fit { margin-top: 22px; padding: 24px 25px; border-left: 2px solid var(--heat); background: var(--heat-4); }
+  .best-fit strong { display: block; margin-bottom: 7px; color: var(--heat-dark); font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .best-fit p { margin: 0; max-width: 960px; color: var(--ink-64); font-size: 15px; line-height: 1.58; }
+
+  .usage-grid { display: grid; grid-template-columns: 230px 1fr; border: 1px solid var(--border); background: var(--surface); }
+  .tabs input { position: absolute; opacity: 0; pointer-events: none; }
+  .tab-list { border-right: 1px solid var(--border); background: var(--lighter); }
+  .tab-list label {
+    height: 55px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--ink-48);
+    cursor: pointer;
+    font: 12px/1 var(--mono);
+  }
+  .tab-list label::after { content: "↗"; opacity: 0; color: var(--heat); }
+  .tab-list label:hover { color: var(--ink); }
+  .code-panel { display: none; min-height: 355px; padding: 25px 27px; background: var(--code); color: #f5f5f5; overflow-x: auto; }
+  .code-panel pre { margin: 0; font: 13px/1.75 var(--mono); }
+  .code-panel .cm { color: rgba(255,255,255,.34); }
+  .code-panel .kw { color: #ff9c70; }
+  .code-panel .str { color: #d5bea9; }
+  .code-panel .fn { color: #fff; font-weight: 600; }
+  .code-panel a { color: #ff9c70; text-decoration: underline; text-underline-offset: 3px; }
+  #rust:checked ~ .usage-grid .tab-list label[for=rust],
+  #python:checked ~ .usage-grid .tab-list label[for=python],
+  #node:checked ~ .usage-grid .tab-list label[for=node],
+  #cli:checked ~ .usage-grid .tab-list label[for=cli] { color: var(--ink); background: var(--surface); box-shadow: inset 2px 0 var(--heat); }
+  #rust:checked ~ .usage-grid .tab-list label[for=rust]::after,
+  #python:checked ~ .usage-grid .tab-list label[for=python]::after,
+  #node:checked ~ .usage-grid .tab-list label[for=node]::after,
+  #cli:checked ~ .usage-grid .tab-list label[for=cli]::after { opacity: 1; }
+  #rust:checked ~ .usage-grid #panel-rust,
+  #python:checked ~ .usage-grid #panel-python,
+  #node:checked ~ .usage-grid #panel-node,
+  #cli:checked ~ .usage-grid #panel-cli { display: block; }
+
+  .footer-main { min-height: 168px; padding-top: 36px; padding-bottom: 36px; display: flex; justify-content: space-between; align-items: center; gap: 28px; }
+  .footer-brand { min-height: 24px; display: flex; align-items: center; gap: 8px; color: var(--ink-48); font-size: 13px; line-height: 1; }
+  .footer-brand > span, .footer-brand > a { height: 24px; display: inline-flex; align-items: center; }
+  .footer-brand img { width: 102px; height: 24px; object-fit: contain; transform: translateY(-1px); }
+  .footer-links { display: flex; gap: 20px; flex-wrap: wrap; color: var(--ink-48); font: 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+  .footer-links a:hover { color: var(--heat); }
+
+  a:focus-visible, label:focus-visible { outline: 2px solid var(--heat); outline-offset: 3px; }
+
+  @media (max-width: 900px) {
+    .hero-main { grid-template-columns: 1fr; gap: 44px; }
+    .terminal { max-width: 580px; }
+    .section-intro { grid-template-columns: 1fr; gap: 20px; }
+    .demo-grid { grid-template-columns: 1fr; }
+    .demo-input { border-right: 0; border-bottom: 1px solid var(--border); }
+    .demo-empty { min-height: 360px; }
+    .capability-grid { grid-template-columns: repeat(2, 1fr); }
+    .capability:nth-child(3n) { border-right: 1px solid var(--border); }
+    .capability:nth-child(2n) { border-right: 0; }
+    .capability:nth-last-child(-n+3) { border-bottom: 1px solid var(--border); }
+    .capability:nth-last-child(-n+2) { border-bottom: 0; }
+    .pipeline { grid-template-columns: 1fr; gap: 12px; }
+    .pipe-arrow { width: 1px; height: 24px; justify-self: center; }
+    .pipe-arrow::after { right: auto; bottom: -7px; top: auto; transform: rotate(90deg); }
+    .pipe-node { min-height: 130px; }
+  }
+
+  @media (max-width: 680px) {
+    .nav-links a:not(.github-link) { display: none; }
+    .project-brand small { display: none; }
+    .hero-main { min-height: auto; padding-top: 70px; }
+    h1 { font-size: clamp(47px, 14vw, 66px); }
+    .terminal pre { padding: 20px 16px 24px; font-size: 11px; }
+    .package-row { grid-template-columns: 1fr; }
+    .package { border-right: 0; border-bottom: 1px solid var(--border); }
+    .package:last-child { border-bottom: 0; }
+    .demo-toolbar { padding: 12px 14px; align-items: flex-start; flex-direction: column; gap: 8px; }
+    .demo-input { padding: 18px; }
+    .drop-zone { min-height: 250px; padding: 24px 18px; }
+    .demo-metric { padding: 12px; }
+    .demo-metric strong { font-size: 11px; }
+    .demo-empty { min-height: 320px; padding: 28px; }
+    .markdown-output { max-height: 340px; padding: 20px 16px 24px; font-size: 11px; }
+    .capability-grid { grid-template-columns: 1fr; }
+    .capability, .capability:nth-child(3n), .capability:nth-child(2n) { min-height: 210px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .capability:last-child { border-bottom: 0; }
+    .pipeline { padding: 20px; }
+    .benchmark-top { flex-direction: column; gap: 7px; }
+    .usage-grid { grid-template-columns: 1fr; }
+    .tab-list { display: grid; grid-template-columns: repeat(4, 1fr); border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .tab-list label { padding: 0 10px; border-right: 1px solid var(--border); border-bottom: 0; justify-content: center; }
+    .tab-list label::after { display: none; }
+    #rust:checked ~ .usage-grid .tab-list label[for=rust],
+    #python:checked ~ .usage-grid .tab-list label[for=python],
+    #node:checked ~ .usage-grid .tab-list label[for=node],
+    #cli:checked ~ .usage-grid .tab-list label[for=cli] { box-shadow: inset 0 -2px var(--heat); }
+    .code-panel { padding: 22px 20px; min-height: 330px; }
+    .footer-main { align-items: flex-start; flex-direction: column; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="site-nav" aria-label="主导航">
+  <div class="nav-inner">
+    <a class="project-brand" href="#top" aria-label="pdf-inspector 首页">
+      <img src="assets/firecrawl-mark.svg" alt="" width="15" height="22">
+      <span>pdf-inspector</span>
+      <small>开源项目</small>
+    </a>
+    <div class="nav-links">
+      <a href="#packages">安装包</a>
+      <a href="#demo">在线体验</a>
+      <a href="#capabilities">核心能力</a>
+      <a href="#architecture">架构</a>
+      <a href="#benchmark">性能基准</a>
+      <a href="#usage">使用方法</a>
+      <a class="github-link" href="https://github.com/firecrawl/pdf-inspector">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+  <div class="shell hero">
+    <div class="hero-main pad">
+      <div>
+        <div class="hero-labels">
+          <div class="oss-label"><i aria-hidden="true"></i>Firecrawl 开源 · MIT 协议</div>
+          <div class="rust-label"><i aria-hidden="true">RS</i>Rust 内核</div>
+        </div>
+        <h1>解析 PDF 结构，<br><em>为速度而生。</em></h1>
+        <p class="hero-copy">由 Rust 驱动的开源解析器：自动识别 PDF 类型，把原生文本转换成干净的、保留位置信息的 Markdown。可通过 Node.js 或内置 CLI 使用，同时提供 PyPI 和 crates.io 安装包。</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="https://github.com/firecrawl/pdf-inspector">在 GitHub 上查看 <span class="arrow" aria-hidden="true">↗</span></a>
+          <a class="button" href="#demo">本地试用 <span class="arrow" aria-hidden="true">↓</span></a>
+          <a class="button" href="https://github.com/firecrawl/pdf-inspector#quick-start">阅读文档 <span class="arrow" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+
+      <div class="terminal" aria-label="pdf-inspector 命令行示例">
+        <div class="terminal-head">
+          <div class="term-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span>npm CLI · 本地</span>
+        </div>
+        <pre><span class="prompt">$</span> npm i -g @firecrawl/pdf-inspector
+<span class="term-muted">   已安装原生包 + CLI</span>
+
+<span class="prompt">$</span> pdf-inspector annual-report.pdf
+<span class="term-key"># Annual report 2025</span>
+
+## Financial highlights
+| Metric | 2025 | 2024 |
+|---|---:|---:|</pre>
+        <div class="terminal-result">
+          <span>文档类型</span><strong class="hot">TextBased</strong>
+          <span>输出</span><strong>结构化 Markdown</strong>
+          <span>引擎</span><strong>Rust</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="package-row" id="packages" aria-label="安装包仓库">
+      <a class="package" href="https://www.npmjs.com/package/@firecrawl/pdf-inspector">
+        <span class="package-heading">
+          <span class="registry-icon registry-npm" aria-hidden="true">npm</span>
+          <span class="registry-name"><strong>npm</strong><small>Node.js + CLI</small></span>
+          <span class="package-arrow" aria-hidden="true">↗</span>
+        </span>
+        <code>npm i @firecrawl/pdf-inspector</code>
+      </a>
+      <a class="package" href="https://pypi.org/project/pdf-inspector/">
+        <span class="package-heading">
+          <span class="registry-icon registry-pypi" aria-hidden="true">Py</span>
+          <span class="registry-name"><strong>PyPI</strong><small>Python</small></span>
+          <span class="package-arrow" aria-hidden="true">↗</span>
+        </span>
+        <code>pip install pdf-inspector</code>
+      </a>
+      <a class="package" href="https://crates.io/crates/pdf-inspector">
+        <span class="package-heading">
+          <span class="registry-icon registry-crates" aria-hidden="true">Cr</span>
+          <span class="registry-name"><strong>crates.io</strong><small>Rust</small></span>
+          <span class="package-arrow" aria-hidden="true">↗</span>
+        </span>
+        <code>cargo add pdf-inspector</code>
+      </a>
+    </div>
+  </div>
+
+  <section id="demo" class="full-rule">
+    <div class="shell">
+      <div class="section-label pad"><span>[ <b>01</b> / 05 ]</span><span>浏览器演示</span></div>
+      <div class="section-body pad">
+        <div class="section-intro">
+          <h2>就在本地<br>试试看。</h2>
+          <p>放入一个原生文本 PDF，它会自动识别类型并转换成 Markdown。Rust 内核以 WebAssembly 形式在后台线程本地运行——文档内容不会离开这个窗口。</p>
+        </div>
+        <div class="demo-shell">
+          <div class="demo-toolbar">
+            <span class="demo-engine"><i class="demo-status-dot" aria-hidden="true"></i><strong>Rust 内核 · WebAssembly</strong><span id="demo-engine-status">首次使用时加载</span></span>
+            <span class="demo-privacy"><span class="demo-lock" aria-hidden="true">◇</span>PDF 内容不会离开你的电脑</span>
+          </div>
+          <div class="demo-grid">
+            <div class="demo-input">
+              <input id="pdf-input" type="file" accept=".pdf,application/pdf" multiple hidden>
+              <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-controls="pdf-input" aria-label="选择或拖入 PDF 文件">
+                <span class="drop-mark" aria-hidden="true">PDF</span>
+                <strong>把 PDF 拖到这里</strong>
+                <span>原生文本文档 · 支持多选 / 批量拖入 · 单个最大 300 MB</span>
+                <span class="button demo-choose" aria-hidden="true">选择 PDF 文件</span>
+              </div>
+              <div class="demo-filelist" id="demo-filelist" hidden></div>
+              <div class="demo-file-actions" id="demo-file-actions" hidden>
+                <button id="demo-clear" type="button">清空列表</button>
+                <button id="demo-copy-all" type="button" disabled>复制全部结果</button>
+              </div>
+              <p class="demo-message" id="demo-message" role="status" aria-live="polite">选择一个 PDF 开始。</p>
+            </div>
+            <div class="demo-output" aria-label="PDF 解析结果">
+              <div class="demo-output-head">
+                <span>MARKDOWN 输出</span>
+                <button class="demo-copy" id="demo-copy" type="button" disabled>复制 Markdown</button>
+              </div>
+              <div class="demo-empty" id="demo-empty">
+                <p><span aria-hidden="true">_</span><br>解析出的 Markdown 会显示在这里。</p>
+              </div>
+              <div class="demo-result" id="demo-result" hidden>
+                <div class="demo-metrics">
+                  <div class="demo-metric"><span>文档类型</span><strong id="demo-type">—</strong></div>
+                  <div class="demo-metric"><span>页数</span><strong id="demo-pages">—</strong></div>
+                  <div class="demo-metric"><span>处理耗时</span><strong id="demo-time">—</strong></div>
+                </div>
+                <pre class="markdown-output" id="markdown-output"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="capabilities" class="full-rule">
+    <div class="shell">
+      <div class="section-label pad"><span>[ <b>02</b> / 05 ]</span><span>核心能力</span></div>
+      <div class="section-body pad">
+        <div class="section-intro">
+          <h2>专注的 PDF<br>处理工具链。</h2>
+          <p>识别、提取、版面分析和 Markdown 转换集中在同一个紧凑的项目里。文档只解析一次，各阶段共享结果，让整个流水线保持高速且易于集成。</p>
+        </div>
+        <div class="capability-grid">
+          <article class="capability">
+            <div class="cap-id"><span>01</span><span>detector.rs</span></div>
+            <h3>文档类型识别</h3>
+            <p>区分文本型、扫描型、图片型和混合型 PDF，提供置信度评分和逐页信号，便于下游流程分流处理。</p>
+          </article>
+          <article class="capability">
+            <div class="cap-id"><span>02</span><span>layout.rs</span></div>
+            <h3>阅读顺序</h3>
+            <p>根据带位置信息的文本重建多栏和报刊式版面，完整保留页面上的逻辑阅读流。</p>
+          </article>
+          <article class="capability">
+            <div class="cap-id"><span>03</span><span>tables/</span></div>
+            <h3>表格结构还原</h3>
+            <p>综合矩形框、线网格和对齐启发式算法，还原单元格、财务表格以及跨页续表。</p>
+          </article>
+          <article class="capability">
+            <div class="cap-id"><span>04</span><span>tounicode.rs</span></div>
+            <h3>字体解码</h3>
+            <p>通过 ToUnicode CMap 解码 CID 和 Type0 字体，对常见的内嵌字体和字符编码提供回退方案。</p>
+          </article>
+          <article class="capability">
+            <div class="cap-id"><span>05</span><span>markdown/</span></div>
+            <h3>语义化 Markdown</h3>
+            <p>输出标题、列表、表格、链接、代码、强调、图注和页码标记，并做节省 token 的清理。</p>
+          </article>
+          <article class="capability">
+            <div class="cap-id"><span>06</span><span>napi/</span></div>
+            <h3>适配你的技术栈</h3>
+            <p>支持 npm、PyPI 和 crates.io 安装。npm 包还附带 TypeScript 类型定义和 pdf-inspector 命令行工具。</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture" class="full-rule">
+    <div class="shell">
+      <div class="section-label pad"><span>[ <b>03</b> / 05 ]</span><span>架构</span></div>
+      <div class="section-body pad">
+        <div class="section-intro">
+          <h2>一次解析，<br>阶段清晰。</h2>
+          <p>流水线把原始 PDF 处理、版面分析和语义转换清晰分层。每个阶段职责单一，模块划分与代码仓库结构一一对应。</p>
+        </div>
+        <div class="architecture">
+          <div class="arch-head"><span>PROCESS_PDF()</span><span>src/</span></div>
+          <div class="pipeline">
+            <div class="pipe-node source">
+              <span class="path-label">输入</span>
+              <div><h3>PDF 字节流</h3><p>从路径或内存加载一次</p></div>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true"></div>
+            <div class="pipe-node split">
+              <div class="mini-node"><strong>detector</strong><span>PDF 类型 + 置信度</span></div>
+              <div class="mini-node"><strong>extractor</strong><span>文本、字体、矩形、链接</span></div>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true"></div>
+            <div class="pipe-node split">
+              <div class="mini-node"><strong>layout</strong><span>行、栏、阅读顺序</span></div>
+              <div class="mini-node"><strong>tables</strong><span>行、列、单元格</span></div>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true"></div>
+            <div class="pipe-node">
+              <span class="path-label">markdown/convert.rs</span>
+              <h3>结构化输出</h3>
+              <p>干净的 Markdown，附类型识别与提取元数据。</p>
+            </div>
+          </div>
+          <div class="arch-foot">在 Node.js 中调用 <code>processPdf</code>，在 Python 或 Rust 中调用 <code>process_pdf</code>，或使用内置的 <code>pdf-inspector</code> 命令行工具。所有接口共用同一条 Rust 流水线。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="benchmark" class="full-rule">
+    <div class="shell">
+      <div class="section-label pad"><span>[ <b>04</b> / 05 ]</span><span>性能基准</span></div>
+      <div class="section-body pad">
+        <div class="section-intro">
+          <h2>用真实文档<br>检验效果。</h2>
+          <p>基于 <a class="text-link" href="https://github.com/opendataloader-project/opendataloader-bench">opendataloader-bench</a> 的 200 份 PDF 语料评测。对比范围是关闭 OCR、不使用模型解析的本地引擎。分数越高越好。</p>
+        </div>
+        <div class="benchmark-card">
+          <div class="benchmark-top"><span><strong>200 份 PDF</strong> · OpenDataLoader 基准</span><span>Apple M4 Pro · 5 次运行取中位数</span></div>
+          <div class="table-scroll">
+            <table aria-label="PDF 提取基准测试结果">
+              <thead>
+                <tr><th>引擎</th><th>综合</th><th>阅读顺序</th><th>表格</th><th>标题</th><th>完整运行</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td>pdf-inspector</td><td>0.875</td><td>0.915</td><td>0.814</td><td>0.788</td><td>0.470s</td></tr>
+                <tr><td>LiteParse</td><td>0.873</td><td>0.913</td><td>0.693</td><td>0.811</td><td>0.750s</td></tr>
+                <tr><td>OpenDataLoader</td><td>0.831</td><td>0.902</td><td>0.489</td><td>0.739</td><td>2.569s</td></tr>
+                <tr><td>PyMuPDF4LLM</td><td>0.735</td><td>0.886</td><td>0.401</td><td>0.424</td><td>17.117s</td></tr>
+                <tr><td>MarkItDown</td><td>0.589</td><td>0.844</td><td>0.273</td><td>0.000</td><td>16.165s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="benchmark-note">数据更新于 2026 年 7 月 31 日。分数采用基准的 NID、TEDS 和 MHS 评估器；速度为排除预热后五次交替/轮换完整语料运行的中位数。<a class="text-link" href="https://github.com/firecrawl/opendataloader-bench/tree/abi/pdf-parser-benchmark-results">版本与原始数据</a>。</div>
+        </div>
+        <div class="best-fit">
+          <strong>最适用的场景</strong>
+          <p>在速度、阅读顺序和表格结构都很重要的原生文本 PDF 场景中表现出色。pdf-inspector 在本基准中取得了最高的综合分、阅读顺序分和表格分，同时完整运行速度最快。对于报告、研究论文、财务文档、发票以及需要干净结构化 Markdown 又不想引入 OCR 延迟或额外基础设施的法律类 PDF，它都是理想的本地默认选择。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="usage" class="full-rule">
+    <div class="shell">
+      <div class="section-label pad"><span>[ <b>05</b> / 05 ]</span><span>使用方法</span></div>
+      <div class="section-body pad">
+        <div class="section-intro">
+          <h2>从 Node 开始，<br>或直接用 CLI。</h2>
+          <p>在应用代码中导入原生 Node.js API，或在脚本和命令行流水线中使用内置的 pdf-inspector 命令。Python 和 Rust 包暴露同一套处理内核。</p>
+        </div>
+        <div class="tabs">
+          <input type="radio" name="language" id="node" checked>
+          <input type="radio" name="language" id="cli">
+          <input type="radio" name="language" id="python">
+          <input type="radio" name="language" id="rust">
+          <div class="usage-grid">
+            <div class="tab-list" role="tablist" aria-label="Language examples">
+              <label for="node" role="tab">Node.js</label>
+              <label for="cli" role="tab">CLI</label>
+              <label for="python" role="tab">Python</label>
+              <label for="rust" role="tab">Rust</label>
+            </div>
+            <div class="panels">
+              <div class="code-panel" id="panel-node" role="tabpanel"><pre><span class="cm">// npm i @firecrawl/pdf-inspector</span>
+<span class="kw">import</span> { readFileSync } <span class="kw">from</span> <span class="str">'node:fs'</span>;
+<span class="kw">import</span> { processPdf } <span class="kw">from</span> <span class="str">'@firecrawl/pdf-inspector'</span>;
+
+<span class="kw">const</span> result = <span class="fn">processPdf</span>(
+  <span class="fn">readFileSync</span>(<span class="str">'document.pdf'</span>)
+);
+
+console.<span class="fn">log</span>(result.pdfType);
+console.<span class="fn">log</span>(result.markdown);
+
+<span class="cm">// </span><a href="https://github.com/firecrawl/pdf-inspector/blob/main/napi/README.md">完整 Node.js API 参考 ↗</a></pre></div>
+              <div class="code-panel" id="panel-cli" role="tabpanel"><pre><span class="cm"># 直接通过 npm 运行</span>
+npx <span class="fn">@firecrawl/pdf-inspector</span> document.pdf
+
+<span class="cm"># 或全局安装内置 CLI</span>
+npm install -g <span class="fn">@firecrawl/pdf-inspector</span>
+<span class="fn">pdf-inspector</span> document.pdf
+
+<span class="cm"># 结构化流水线输出</span>
+<span class="fn">pdf-inspector</span> document.pdf --json
+
+<span class="cm"># 仅识别文档类型</span>
+<span class="fn">pdf-inspector</span> detect document.pdf --json
+
+<span class="cm"># </span><a href="https://github.com/firecrawl/pdf-inspector/blob/main/napi/README.md">Node.js 与 CLI 参考 ↗</a></pre></div>
+              <div class="code-panel" id="panel-python" role="tabpanel"><pre><span class="cm"># pip install pdf-inspector</span>
+<span class="kw">import</span> pdf_inspector
+
+result = pdf_inspector.<span class="fn">process_pdf</span>(<span class="str">"document.pdf"</span>)
+
+<span class="fn">print</span>(result.pdf_type)
+<span class="fn">print</span>(result.markdown)
+<span class="fn">print</span>(result.pages_needing_ocr)
+
+<span class="cm"># </span><a href="https://github.com/firecrawl/pdf-inspector/blob/main/docs/python.md">完整 Python API 参考 ↗</a></pre></div>
+              <div class="code-panel" id="panel-rust" role="tabpanel"><pre><span class="cm">// cargo add pdf-inspector</span>
+<span class="kw">use</span> pdf_inspector::process_pdf;
+
+<span class="kw">let</span> result = <span class="fn">process_pdf</span>(<span class="str">"document.pdf"</span>)?;
+<span class="fn">println!</span>(<span class="str">"Type: {:?}"</span>, result.pdf_type);
+
+<span class="kw">if let</span> <span class="kw">Some</span>(markdown) = &amp;result.markdown {
+    <span class="fn">println!</span>(<span class="str">"{}"</span>, markdown);
+}
+
+<span class="cm">// </span><a href="https://github.com/firecrawl/pdf-inspector/blob/main/docs/rust-api.md">完整 Rust API 参考 ↗</a></pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="full-rule">
+  <div class="shell footer-main pad">
+    <div class="footer-brand"><span>由</span><a href="https://firecrawl.dev"><img src="assets/firecrawl-wordmark.svg" alt="Firecrawl" width="102" height="24"></a><span>出品 · MIT 协议授权</span></div>
+    <div class="footer-links">
+      <a href="https://github.com/firecrawl/pdf-inspector">GitHub</a>
+      <a href="https://crates.io/crates/pdf-inspector">crates.io</a>
+      <a href="https://pypi.org/project/pdf-inspector/">PyPI</a>
+      <a href="https://www.npmjs.com/package/@firecrawl/pdf-inspector">npm</a>
+      <a href="#top">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (() => {
+    // Sanity cap: wasm32 linear memory is limited to 4 GB; a very large PDF
+    // expands well beyond its file size in memory. Local app: no 25 MB demo cap.
+    const MAX_FILE_SIZE = 300 * 1024 * 1024;
+    // Tauri build: the WebAssembly engine is embedded in the executable and
+    // served from the same origin via the asset protocol (no CDN needed).
+    const WASM_MODULE_URL = new URL("assets/pdf_inspector_wasm.js", window.location.href).href;
+    const input = document.querySelector("#pdf-input");
+    const dropZone = document.querySelector("#drop-zone");
+    const filelist = document.querySelector("#demo-filelist");
+    const fileActions = document.querySelector("#demo-file-actions");
+    const clearButton = document.querySelector("#demo-clear");
+    const copyButton = document.querySelector("#demo-copy");
+    const copyAllButton = document.querySelector("#demo-copy-all");
+    const message = document.querySelector("#demo-message");
+    const engineStatus = document.querySelector("#demo-engine-status");
+    const emptyOutput = document.querySelector("#demo-empty");
+    const resultPanel = document.querySelector("#demo-result");
+    const markdownOutput = document.querySelector("#markdown-output");
+    const typeOutput = document.querySelector("#demo-type");
+    const pagesOutput = document.querySelector("#demo-pages");
+    const timeOutput = document.querySelector("#demo-time");
+    let queue = [];
+    let activeId = null;
+    let currentMarkdown = "";
+    let busy = false;
+    let nextId = 1;
+
+    const formatBytes = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`;
+      const units = ["KB", "MB", "GB"];
+      let value = bytes / 1024;
+      let unit = units[0];
+      for (let index = 1; value >= 1024 && index < units.length; index += 1) {
+        value /= 1024;
+        unit = units[index];
+      }
+      return `${value >= 10 ? value.toFixed(1) : value.toFixed(2)} ${unit}`;
+    };
+
+    const setMessage = (text, tone = "") => {
+      message.textContent = text;
+      message.dataset.tone = tone;
+    };
+
+    const setBusy = (isBusy) => {
+      busy = isBusy;
+      clearButton.disabled = isBusy;
+      input.disabled = isBusy;
+    };
+
+    const currentItem = () => queue.find((item) => item.id === activeId) || null;
+
+    const clearResult = () => {
+      currentMarkdown = "";
+      copyButton.disabled = true;
+      copyButton.textContent = "复制 Markdown";
+      markdownOutput.textContent = "";
+      resultPanel.hidden = true;
+      emptyOutput.hidden = false;
+    };
+
+    const statusLabel = (item) => {
+      if (item.status === "pending") return "排队中";
+      if (item.status === "parsing") return "解析中…";
+      if (item.status === "error") return "失败";
+      const ms = item.result && Number.isFinite(item.result.processingTimeMs)
+        ? ` · ${Math.max(1, Math.round(item.result.processingTimeMs))}ms`
+        : "";
+      return `完成${ms}`;
+    };
+
+    const renderList = () => {
+      filelist.innerHTML = "";
+      filelist.hidden = queue.length === 0;
+      fileActions.hidden = queue.length === 0;
+      copyAllButton.disabled = !queue.some((item) => item.status === "done");
+      for (const item of queue) {
+        const row = document.createElement("div");
+        row.className = "queue-item" + (item.id === activeId ? " active" : "");
+        row.dataset.status = item.status;
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        if (item.id === activeId) row.setAttribute("aria-current", "true");
+        const name = document.createElement("strong");
+        name.textContent = item.file.name;
+        name.title = item.file.name;
+        const status = document.createElement("span");
+        status.className = "q-status";
+        status.textContent = statusLabel(item);
+        const remove = document.createElement("button");
+        remove.className = "q-remove";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.title = "从列表移除";
+        const size = document.createElement("span");
+        size.className = "q-size";
+        size.textContent = formatBytes(item.file.size);
+        row.append(name, status, remove, size);
+        row.addEventListener("click", (event) => {
+          if (event.target.closest(".q-remove")) return;
+          activeId = item.id;
+          renderList();
+          showItem(item);
+        });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            activeId = item.id;
+            renderList();
+            showItem(item);
+          }
+        });
+        remove.addEventListener("click", () => {
+          if (item.status === "parsing") return;
+          queue = queue.filter((q) => q.id !== item.id);
+          if (activeId === item.id) {
+            activeId = queue.length ? queue[queue.length - 1].id : null;
+            const current = currentItem();
+            if (current) showItem(current);
+            else clearResult();
+          }
+          if (!queue.length) {
+            fileActions.hidden = true;
+            setMessage("选择或拖入 PDF 开始。");
+          }
+          renderList();
+        });
+        filelist.appendChild(row);
+      }
+    };
+
+    const clearQueue = () => {
+      if (busy) return;
+      input.value = "";
+      queue = [];
+      activeId = null;
+      renderList();
+      clearResult();
+      fileActions.hidden = true;
+      setMessage("选择或拖入 PDF 开始。");
+    };
+
+    const addFiles = (files) => {
+      if (!files || !files.length) return;
+      let rejected = 0;
+      for (const file of files) {
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        if (!isPdf || file.size > MAX_FILE_SIZE) {
+          rejected += 1;
+          continue;
+        }
+        queue.push({ id: nextId, file, status: "pending", result: null, error: "" });
+        activeId = nextId;
+        nextId += 1;
+      }
+      input.value = "";
+      renderList();
+      if (rejected > 0) {
+        setMessage(`已跳过 ${rejected} 个文件：仅支持 PDF，且单个不超过 ${formatBytes(MAX_FILE_SIZE)}。`, "error");
+      } else {
+        setMessage(queue.length > 1 ? `已加入 ${queue.length} 个文件，正在逐个解析。` : "已加入队列，正在解析。");
+      }
+      processNext();
+    };
+
+    const processInWorker = (buffer) => new Promise((resolve, reject) => {
+      const source = `
+        import init, { processPdf, version } from "${WASM_MODULE_URL}";
+        self.onmessage = async ({ data }) => {
+          try {
+            await init();
+            const result = processPdf(new Uint8Array(data.buffer), { profile: "fidelity" });
+            self.postMessage({ ok: true, result, engineVersion: version() });
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            self.postMessage({ ok: false, error: detail });
+          }
+        };
+      `;
+      const workerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      let worker;
+
+      try {
+        worker = new Worker(workerUrl, { type: "module" });
+      } catch (error) {
+        URL.revokeObjectURL(workerUrl);
+        reject(error);
+        return;
+      }
+
+      URL.revokeObjectURL(workerUrl);
+      worker.addEventListener("message", ({ data }) => {
+        worker.terminate();
+        if (data.ok) resolve(data);
+        else reject(new Error(data.error));
+      }, { once: true });
+      worker.addEventListener("error", (event) => {
+        worker.terminate();
+        reject(new Error(event.message || "WebAssembly 引擎加载失败。"));
+      }, { once: true });
+      worker.postMessage({ buffer }, [buffer]);
+    });
+
+    const showItem = (item) => {
+      if (!item) return;
+      if (item.status === "done" && item.result) {
+        const result = item.result;
+        currentMarkdown = typeof result.markdown === "string" ? result.markdown : "";
+        typeOutput.textContent = result.pdfType || "未知";
+        pagesOutput.textContent = String(result.pageCount ?? "—");
+        timeOutput.textContent = Number.isFinite(result.processingTimeMs)
+          ? `${Math.max(1, Math.round(result.processingTimeMs))} ms`
+          : "—";
+        markdownOutput.textContent = currentMarkdown || "未能从该文档生成 Markdown 输出。";
+        emptyOutput.hidden = true;
+        resultPanel.hidden = false;
+        copyButton.disabled = !currentMarkdown;
+        copyButton.textContent = "复制 Markdown";
+      } else {
+        clearResult();
+      }
+    };
+
+    const processNext = async () => {
+      if (busy) return;
+      const item = queue.find((q) => q.status === "pending");
+      if (!item) return;
+      setBusy(true);
+      item.status = "parsing";
+      activeId = item.id;
+      renderList();
+      clearResult();
+      setMessage(`正在解析：${item.file.name}`);
+      engineStatus.textContent = "加载中…";
+
+      try {
+        const buffer = await item.file.arrayBuffer();
+        const response = await processInWorker(buffer);
+        item.result = response.result;
+        item.status = "done";
+        engineStatus.textContent = response.engineVersion ? `就绪 · v${response.engineVersion}` : "就绪";
+        showItem(item);
+        setMessage(`已完成：${item.file.name}`, "success");
+      } catch (error) {
+        item.status = "error";
+        item.error = error instanceof Error ? error.message : String(error);
+        engineStatus.textContent = "就绪";
+        const current = currentItem();
+        if (current === item) clearResult();
+        setMessage(`${item.file.name} 解析失败：${item.error || "无法解析该 PDF。"}`, "error");
+      } finally {
+        setBusy(false);
+        renderList();
+        processNext();
+      }
+    };
+
+    dropZone.addEventListener("click", () => {
+      if (!busy) {
+        input.value = "";
+        input.click();
+      }
+    });
+    dropZone.addEventListener("keydown", (event) => {
+      if ((event.key === "Enter" || event.key === " ") && !busy) {
+        event.preventDefault();
+        input.value = "";
+        input.click();
+      }
+    });
+    dropZone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      if (!busy) dropZone.classList.add("is-dragging");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("is-dragging"));
+    dropZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropZone.classList.remove("is-dragging");
+      if (!busy) addFiles(event.dataTransfer.files);
+    });
+    input.addEventListener("change", () => addFiles(input.files));
+    clearButton.addEventListener("click", clearQueue);
+    copyButton.addEventListener("click", async () => {
+      if (!currentMarkdown) return;
+      try {
+        await navigator.clipboard.writeText(currentMarkdown);
+        copyButton.textContent = "已复制";
+        window.setTimeout(() => { copyButton.textContent = "复制 Markdown"; }, 1600);
+      } catch {
+        setMessage("此处无法访问剪贴板，请手动选择 Markdown 输出内容复制。", "error");
+      }
+    });
+    copyAllButton.addEventListener("click", async () => {
+      const done = queue.filter((item) => item.status === "done" && item.result
+        && typeof item.result.markdown === "string" && item.result.markdown);
+      if (!done.length) return;
+      const text = done
+        .map((item) => `<!-- 文件: ${item.file.name} -->\n\n${item.result.markdown}`)
+        .join("\n\n---\n\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        copyAllButton.textContent = "已复制全部";
+        window.setTimeout(() => { copyAllButton.textContent = "复制全部结果"; }, 1600);
+      } catch {
+        setMessage("此处无法访问剪贴板。", "error");
+      }
+    });
+  })();
+</script>
+</body>
+</html>
